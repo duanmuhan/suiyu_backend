@@ -1,0 +1,137 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-user
+      author: suiyu
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: suiyu_user
+      changes:
+        - createTable:
+            tableName: suiyu_user
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+              - column:
+                  name: phone
+                  type: CHAR(11)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: username
+                  type: VARCHAR(48)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: avatar
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_login_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: create-login_code
+      author: suiyu
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: suiyu_login_code
+      changes:
+        - createTable:
+            tableName: suiyu_login_code
+            columns:
+              - column:
+                  name: phone
+                  type: CHAR(11)
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+              - column:
+                  name: digest
+                  type: CHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempts
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sent_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: create-session
+      author: suiyu
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: suiyu_session
+      changes:
+        - createTable:
+            tableName: suiyu_session
+            columns:
+              - column:
+                  name: token_hash
+                  type: CHAR(64)
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    references: suiyu_user(id)
+                    foreignKeyName: fk_session_user
+              - column:
+                  name: expires_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: suiyu_session
+            indexName: idx_session_expiry
+            columns:
+              - column:
+                  name: expires_at
+  - changeSet:
+      id: user-profile-tags
+      author: suiyu
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: suiyu_user
+                columnName: tags
+      changes:
+        - addColumn:
+            tableName: suiyu_user
+            columns:
+              - column:
+                  name: tags
+                  type: VARCHAR(255)
