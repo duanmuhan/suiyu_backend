@@ -61,7 +61,18 @@ java -jar suiyu-server/target/suiyu-server.jar --server.address=127.0.0.1 --serv
 | DELETE | /api/friends/blocked/{id} | 解除自己的拉黑设置，不恢复好友关系 |
 | GET | /api/friends/recent | 最近互动的 50 人，按最后一次匹配开始时间倒序 |
 
-双方确认语音、视频或照片匹配后更新最近互动，重复匹配只更新同一条关系。任意一方拉黑期间，双方无法互相搜索、申请或随机匹配。关系状态包括 NONE、SENT、RECEIVED、IGNORED、FRIEND、BLOCKED。首次上线请让 Liquibase 完成 suiyu_relationship 表迁移，然后更新全部匹配实例。
+双方确认语音、视频或照片匹配后更新最近互动。任意一方拉黑期间，双方无法互相搜索、申请或随机匹配。关系状态包括 NONE、SENT、RECEIVED、IGNORED、FRIEND、BLOCKED。
+
+四张表均以自增 id 为主键，以 (user_id, friend_id) 为有方向的唯一键。
+
+| 表 | user_id | friend_id | 写入规则 |
+|---|---|---|---|
+| suiyu_friend | 好友列表所有者 | 好友 | 同意时事务内双向写入，备注独立保存 |
+| suiyu_friend_request | 申请人 | 接收人 | 只允许接收人审批，重新申请替换上次处理结果 |
+| suiyu_blacklist | 拉黑操作人 | 被拉黑的人 | 只修改自己的方向，解封不恢复好友 |
+| suiyu_recent_interaction | 互动列表所有者 | 匹配对象 | 双向写入，重复匹配只更新模式和时间 |
+
+新库可直接导入 suiyu.sql。旧版本升级时先停止使用旧关系表的服务，再启动一个新实例运行 Liquibase。旧表有数据时迁移后保留为 suiyu_relationship_archive，空表直接移除。确认迁移成功后启动其他新版本实例。
 
 ## 实时随机匹配
 

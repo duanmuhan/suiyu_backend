@@ -80,6 +80,7 @@ public class MatchSocket extends TextWebSocketHandler implements WebSocketConfig
         }
     }
 
+    /** bind 认领当前用户的 HTTP 会话，join 则直接通过 WebSocket 排队。 */
     private synchronized void join(WebSocketSession socket, UserVO user, JsonNode msg) throws IOException {
         Client c = clients.get(socket.getId());
         if (c == null || !socket.isOpen()) return;
@@ -150,7 +151,7 @@ public class MatchSocket extends TextWebSocketHandler implements WebSocketConfig
         matches.pair();
     }
 
-    // One ordered inbox per instance keeps the start event ahead of WebRTC signals.
+    /** 按实例收件箱顺序投递，确保通话开始通知先于后续信令。 */
     @Scheduled(fixedDelay = 75)
     public synchronized void dispatch() {
         if (clients.isEmpty()) return;
@@ -194,6 +195,7 @@ public class MatchSocket extends TextWebSocketHandler implements WebSocketConfig
         end(clients.get(socket.getId()), 4004);
     }
 
+    /** 先移除本地连接再清理共享会话，防止关闭回调重复通知对方。 */
     private void end(Client c, int code) {
         if (c == null || clients.remove(c.socket.getId()) == null) return;
         if (c.id != null) {

@@ -53,10 +53,12 @@ public class MatchService {
         return redis.execute(POLL, keys(), params.toArray());
     }
 
+    /** 三种模式独立配对，Redis 脚本统一处理多个实例同时取人的情况。 */
     void pair() {
         for (String mode : MODES) command("pair", mode);
     }
 
+    /** HTTP 入队先预留会话，后续由同一账号绑定实时连接接收消息。 */
     @Transactional
     public MatchStatusVO join(UserVO user, MatchRequest request) {
         if (request.getMatchType() == null) throw new AuthException(400, "请选择匹配类型");
@@ -65,6 +67,7 @@ public class MatchService {
         return new MatchStatusVO("WAITING", request.getMatchType());
     }
 
+    /** 两种入口共用入队逻辑，仅向对方提供公开资料，并在入队时同步双向黑名单。 */
     @Transactional
     public void join(UserVO user, String id, String mode, String image, String caption) {
         if (!MODES.contains(mode)) throw new AuthException(400, "不支持的匹配类型");
@@ -91,11 +94,13 @@ public class MatchService {
                 MatchType.valueOf(result.get(1).toString().toUpperCase(Locale.ROOT)));
     }
 
+    /** 黑名单变更立即同步到已排队的会话，双方正在匹配时同步结束。 */
     @EventListener
     public void updateBlock(FriendService.BlockChange change) {
         command(change.isBlocked() ? "block" : "unblock", Long.toString(change.getMe()), Long.toString(change.getOther()));
     }
 
+    /** 只有触发双方首次就绪的请求会收到两个用户编号和模式，避免重复确认刷新互动时间。 */
     boolean ready(String op, String id) {
         List<?> result = query(op, id);
         if (result.size() == 3) {

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.suiyu.mapper.FriendApplicationMapper">
+    <sql id="both">
+        (user_id = #{me} AND friend_id = #{other}) OR (user_id = #{other} AND friend_id = #{me})
+    </sql>
+
+    <select id="requests" resultType="com.suiyu.vo.FriendVO">
+        SELECT u.id, u.username AS name, u.avatar, a.note,
+               IF(a.status = 'PENDING', 'RECEIVED', a.status) AS status
+        FROM suiyu_friend_request a JOIN suiyu_user u ON u.id = a.user_id
+        WHERE a.friend_id = #{me}
+        ORDER BY a.status = 'PENDING' DESC, a.updated_at DESC
+    </select>
+
+    <select id="pending" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM suiyu_friend_request
+                      WHERE status = 'PENDING' AND (<include refid="both"/>))
+    </select>
+
+    <insert id="apply">
+        INSERT INTO suiyu_friend_request(user_id, friend_id, note) VALUES (#{me}, #{other}, #{note})
+    </insert>
+
+    <update id="decide">
+        UPDATE suiyu_friend_request SET status = #{status}
+        WHERE user_id = #{other} AND friend_id = #{me} AND status = 'PENDING'
+    </update>
+
+    <delete id="clearBoth">
+        DELETE FROM suiyu_friend_request WHERE <include refid="both"/>
+    </delete>
+</mapper>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.suiyu.mapper.BlacklistMapper">
+    <sql id="both">
+        (user_id = #{me} AND friend_id = #{other}) OR (user_id = #{other} AND friend_id = #{me})
+    </sql>
+
+    <select id="blocked" resultType="com.suiyu.vo.FriendVO">
+        SELECT u.id, u.username AS name, u.avatar, 'BLOCKED' AS status
+        FROM suiyu_blacklist b JOIN suiyu_user u ON u.id = b.friend_id
+        WHERE b.user_id = #{me} ORDER BY b.created_at DESC
+    </select>
+
+    <select id="exclusions" resultType="string">
+        SELECT friend_id FROM suiyu_blacklist WHERE user_id = #{me}
+        UNION
+        SELECT user_id FROM suiyu_blacklist WHERE friend_id = #{me}
+    </select>
+
+    <select id="isExcluded" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM suiyu_blacklist WHERE <include refid="both"/>)
+    </select>
+
+    <insert id="block">
+        INSERT INTO suiyu_blacklist(user_id, friend_id) VALUES (#{me}, #{other})
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <delete id="unblock">
+        DELETE FROM suiyu_blacklist WHERE user_id = #{me} AND friend_id = #{other}
+    </delete>
+</mapper>

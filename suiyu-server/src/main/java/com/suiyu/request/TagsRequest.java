@@ -8,10 +8,12 @@ import com.suiyu.exception.AuthException;
 import java.util.LinkedHashSet;
 import java.util.List;
 
+/** 替换当前用户的全部个人标签。 */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class TagsRequest {
+    /** 按展示顺序提交，去重后最多 8 个，每个 1 至 12 个字符，空列表表示清空。 */
     private List<String> tags;
 
     // 每行保存一个标签，标签内禁止换行和控制字符。

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.suiyu.mapper.FriendMapper">
+    <!-- 关系状态从当前登录用户的视角计算。 -->
+    <sql id="fields">
+        SELECT u.id, u.username AS name, u.avatar,
+               CASE WHEN f.id IS NOT NULL THEN 'FRIEND'
+                    WHEN sent.status = 'PENDING' THEN 'SENT'
+                    WHEN received.status = 'PENDING' THEN 'RECEIVED'
+                    WHEN received.status = 'IGNORED' THEN 'IGNORED'
+                    ELSE 'NONE' END AS status,
+               i.last_mode AS lastMode, i.interacted_at AS interactedAt
+    </sql>
+
+    <sql id="relationships">
+        LEFT JOIN suiyu_friend f ON f.user_id = #{me} AND f.friend_id = u.id
+        LEFT JOIN suiyu_friend_request sent ON sent.user_id = #{me} AND sent.friend_id = u.id
+        LEFT JOIN suiyu_friend_request received ON received.user_id = u.id AND received.friend_id = #{me}
+    </sql>
+
+    <sql id="visible">
+        NOT EXISTS (SELECT 1 FROM suiyu_blacklist b
+                    WHERE (b.user_id = #{me} AND b.friend_id = u.id)
+                       OR (b.user_id = u.id AND b.friend_id = #{me}))
+    </sql>
+
+    <sql id="both">
+        (user_id = #{me} AND friend_id = #{other}) OR (user_id = #{other} AND friend_id = #{me})
+    </sql>
+
+    <select id="search" resultType="com.suiyu.vo.FriendVO">
+        <include refid="fields"/>
+        FROM suiyu_user u
+        LEFT JOIN suiyu_recent_interaction i ON i.user_id = #{me} AND i.friend_id = u.id
+        <include refid="relationships"/>
+        WHERE u.id != #{me} AND <include refid="visible"/>
+          AND (CAST(u.id AS CHAR) = #{q} OR LOCATE(#{q}, u.username) > 0)
+        ORDER BY CAST(u.id AS CHAR) = #{q} DESC, u.username LIMIT 30
+    </select>
+
+    <select id="friends" resultType="com.suiyu.vo.FriendVO">
+        SELECT u.id, u.username AS name, u.avatar, 'FRIEND' AS status,
+               i.last_mode AS lastMode, i.interacted_at AS interactedAt
+        FROM suiyu_friend f JOIN suiyu_user u ON u.id = f.friend_id
+        LEFT JOIN suiyu_recent_interaction i ON i.user_id = f.user_id AND i.friend_id = f.friend_id
+        WHERE f.user_id = #{me}
+        ORDER BY u.username
+    </select>
+
+    <select id="recent" resultType="com.suiyu.vo.FriendVO">
+        <include refid="fields"/>
+        FROM suiyu_recent_interaction i JOIN suiyu_user u ON u.id = i.friend_id
+        <include refid="relationships"/>
+        WHERE i.user_id = #{me} AND <include refid="visible"/>
+        ORDER BY i.interacted_at DESC, u.id LIMIT 50
+    </select>
+
+    <select id="lockUser" resultType="long" useCache="false" flushCache="true">
+        SELECT id FROM suiyu_user WHERE id = #{me} FOR UPDATE
+    </select>
+
+    <select id="lockUsers" resultType="long" useCache="false" flushCache="true">
+        SELECT id FROM suiyu_user WHERE id IN (#{me}, #{other}) ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="isFriend" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM suiyu_friend WHERE user_id = #{me} AND friend_id = #{other})
+    </select>
+
+    <insert id="addBoth">
+        INSERT INTO suiyu_friend(user_id, friend_id)
+        VALUES (#{me}, #{other}), (#{other}, #{me})
+    </insert>
+
+    <delete id="deleteBoth">
+        DELETE FROM suiyu_friend WHERE <include refid="both"/>
+    </delete>
+</mapper>

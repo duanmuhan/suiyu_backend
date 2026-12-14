@@ -158,3 +158,48 @@ databaseChangeLog:
                   CONSTRAINT fk_relation_low FOREIGN KEY (low_id) REFERENCES suiyu_user(id),
                   CONSTRAINT fk_relation_high FOREIGN KEY (high_id) REFERENCES suiyu_user(id)
               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  - changeSet:
+      id: business-auto-ids-and-comments
+      author: suiyu
+      changes:
+        - sqlFile:
+            path: business-ids.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            splitStatements: true
+  - changeSet:
+      id: create-directed-friend-tables
+      author: suiyu
+      changes:
+        - sqlFile:
+            path: friend-tables.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+  - changeSet:
+      id: migrate-directed-friends
+      author: suiyu
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: suiyu_relationship
+      changes:
+        - sqlFile:
+            path: migrate-friends.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+  - changeSet:
+      id: retire-relationship-table
+      author: suiyu
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: suiyu_relationship
+      changes:
+        - sql:
+            sql: |
+              SET @retire = IF(EXISTS(SELECT 1 FROM suiyu_relationship),
+                  'RENAME TABLE suiyu_relationship TO suiyu_relationship_archive',
+                  'DROP TABLE suiyu_relationship');
+              PREPARE retire_table FROM @retire;
+              EXECUTE retire_table;
+              DEALLOCATE PREPARE retire_table;
