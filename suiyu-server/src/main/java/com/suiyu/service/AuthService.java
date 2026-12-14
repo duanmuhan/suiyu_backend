@@ -24,6 +24,7 @@ import java.util.HexFormat;
 @Slf4j
 @Service
 public class AuthService {
+    private static final int SESSION_MONTHS = 6;
     private final AccountMapper accounts;
     private final LoginCodeMapper codes;
     private final LoginSessionMapper sessions;
@@ -133,9 +134,26 @@ public class AuthService {
         LoginSession session = new LoginSession();
         session.setTokenHash(hash(token));
         session.setUserId(account.getId());
-        session.setExpiresAt(now.plusDays(7));
+        session.setExpiresAt(now.plusMonths(SESSION_MONTHS));
         sessions.insert(session);
         return new LoginVO(token, profile(account));
+    }
+
+    @Transactional
+    public LoginVO refresh(String oldToken) {
+        if (oldToken.isBlank()) throw new AuthException(401, "请先登录");
+        String nextToken = token();
+        String nextHash = hash(nextToken);
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        // 在同一条更新中校验有效期并替换主键，并发刷新只有一次能成功。
+        int changed = sessions.update(Wrappers.<LoginSession>lambdaUpdate()
+                .eq(LoginSession::getTokenHash, hash(oldToken))
+                .gt(LoginSession::getExpiresAt, now)
+                .set(LoginSession::getTokenHash, nextHash)
+                .set(LoginSession::getExpiresAt, now.plusMonths(SESSION_MONTHS)));
+        if (changed != 1) throw new AuthException(401, "登录已失效，请重新登录");
+        LoginSession session = sessions.selectById(nextHash);
+        return new LoginVO(nextToken, profile(accounts.selectById(session.getUserId())));
     }
 
     private UserVO user(String token) {

@@ -47,3 +47,22 @@ CREATE TABLE IF NOT EXISTS suiyu_session (
     KEY idx_session_expiry (expires_at),
     CONSTRAINT fk_session_user FOREIGN KEY (user_id) REFERENCES suiyu_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 每对用户只保留一行，各自独立设置拉黑状态。
+CREATE TABLE IF NOT EXISTS suiyu_relationship (
+    low_id BIGINT NOT NULL,
+    high_id BIGINT NOT NULL,
+    relation_status VARCHAR(12) NOT NULL DEFAULT 'NONE',
+    sender_id BIGINT,
+    note VARCHAR(120),
+    changed_at DATETIME(6),
+    low_blocked BOOLEAN NOT NULL DEFAULT FALSE,
+    high_blocked BOOLEAN NOT NULL DEFAULT FALSE,
+    last_mode VARCHAR(8),
+    interacted_at DATETIME(6),
+    PRIMARY KEY (low_id, high_id),
+    KEY idx_relation_high (high_id, interacted_at),
+    KEY idx_relation_low (low_id, interacted_at),
+    CONSTRAINT fk_relation_low FOREIGN KEY (low_id) REFERENCES suiyu_user(id),
+    CONSTRAINT fk_relation_high FOREIGN KEY (high_id) REFERENCES suiyu_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

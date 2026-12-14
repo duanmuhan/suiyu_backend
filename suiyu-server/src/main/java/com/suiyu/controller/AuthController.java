@@ -30,6 +30,12 @@ public class AuthController {
         return ResponseEntity.ok().header("Cache-Control", "no-store").body(authService.login(input));
     }
 
+    @PostMapping("/refresh")
+    @Operation(summary = "免登续期，使用有效令牌换取新令牌和用户资料")
+    public ResponseEntity<LoginVO> refresh(@RequestHeader(value = "Authorization", defaultValue = "") String auth) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(authService.refresh(token(auth)));
+    }
+
     @GetMapping("/me")
     @Operation(summary = "查询当前用户")
     public UserVO me(@RequestHeader(value = "Authorization", defaultValue = "") String auth) {
